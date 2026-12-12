@@ -2,8 +2,8 @@
 
 Client-side Fabric port of Hold My Items for Minecraft 1.16.5.
 
-Eating and drinking transfer their use animation to the first-person arm.
-Other held items retain Minecraft's vanilla equip and swing arm pose.
+The first-person arm follows vanilla item pose matrices for attack swings,
+eating, drinking, blocking, bow use, spear use, and crossbows.
 
 ## Build
 
