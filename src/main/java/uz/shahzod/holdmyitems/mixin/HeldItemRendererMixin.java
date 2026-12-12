@@ -1,10 +1,14 @@
 package uz.shahzod.holdmyitems.mixin;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.render.item.HeldItemRenderer;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3f;
@@ -36,7 +40,7 @@ public class HeldItemRendererMixin {
         int light,
         CallbackInfo ci
     ) {
-        if (hand != Hand.MAIN_HAND) {
+        if (item.isEmpty() || item.getItem() == Items.FILLED_MAP || player.isInvisible()) {
             return;
         }
 
@@ -48,37 +52,68 @@ public class HeldItemRendererMixin {
         float smoothFactor = 1.0F - (float) Math.exp(-0.4F * deltaTime);
         float idleTime = time * 0.06F;
 
-        matrices.translate(0.0D, MathHelper.sin(idleTime) * 0.005D, 0.0D);
-        matrices.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(
-            MathHelper.cos(idleTime) * 0.65F
-        ));
-
         float speed = (float) Math.sqrt(
             player.getVelocity().x * player.getVelocity().x
                 + player.getVelocity().z * player.getVelocity().z
         );
         float walkTarget = player.isOnGround() && speed > 0.05F ? 1.0F : 0.0F;
         walkSmooth += (walkTarget - walkSmooth) * smoothFactor;
-
         float walkTime = time * 0.6F;
+        float sneakTarget = player.isSneaking() ? 1.0F : 0.0F;
+        sneakSmooth += (sneakTarget - sneakSmooth) * smoothFactor;
+
+        Arm arm = hand == Hand.MAIN_HAND
+            ? player.getMainArm()
+            : player.getMainArm().getOpposite();
+        float side = arm == Arm.RIGHT ? 1.0F : -1.0F;
+        float swingSqrt = MathHelper.sqrt(swingProgress);
+        float swingX = -0.3F * MathHelper.sin(swingSqrt * (float) Math.PI);
+        float swingY = 0.4F * MathHelper.sin(swingSqrt * (float) (Math.PI * 2.0D));
+        float swingZ = -0.4F * MathHelper.sin(swingProgress * (float) Math.PI);
+
+        matrices.push();
+        matrices.translate(
+            side * (swingX + 0.64000005F),
+            swingY - 0.6F + equipProgress * -0.6F,
+            swingZ - 0.71999997F
+        );
+        matrices.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(side * 45.0F));
+        matrices.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(
+            side * MathHelper.sin(swingSqrt * (float) Math.PI) * 70.0F
+        ));
+        matrices.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(
+            side * MathHelper.sin(swingProgress * swingProgress * (float) Math.PI) * -20.0F
+        ));
+
+        matrices.translate(side * -1.0F, 3.6F, 3.5F);
+        matrices.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(side * 120.0F));
+        matrices.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(200.0F));
+        matrices.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(side * -135.0F));
+
+        matrices.translate(0.0D, MathHelper.sin(idleTime) * 0.005D, 0.0D);
+        matrices.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(
+            MathHelper.cos(idleTime) * 0.65F
+        ));
         matrices.translate(
             MathHelper.cos(walkTime * 0.5F) * 0.016D * walkSmooth,
-            Math.abs(MathHelper.sin(walkTime)) * 0.022D * walkSmooth,
+            Math.abs(MathHelper.sin(walkTime)) * 0.022D * walkSmooth
+                - 0.05D * sneakSmooth,
             0.0D
         );
         matrices.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(
             MathHelper.sin(walkTime) * 2.0F * walkSmooth
         ));
-
-        float sneakTarget = player.isSneaking() ? 1.0F : 0.0F;
-        sneakSmooth += (sneakTarget - sneakSmooth) * smoothFactor;
-        matrices.translate(0.0D, -0.05D * sneakSmooth, 0.0D);
         matrices.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(3.5F * sneakSmooth));
+        matrices.translate(side * 5.6F, 0.0D, 0.0D);
 
-        if (swingProgress > 0.0F) {
-            matrices.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(
-                -12.0F * MathHelper.sin(swingProgress * (float) Math.PI)
-            ));
+        PlayerEntityRenderer renderer = (PlayerEntityRenderer) MinecraftClient.getInstance()
+            .getEntityRenderManager()
+            .getRenderer(player);
+        if (arm == Arm.RIGHT) {
+            renderer.renderRightArm(matrices, vertexConsumers, light, player);
+        } else {
+            renderer.renderLeftArm(matrices, vertexConsumers, light, player);
         }
+        matrices.pop();
     }
 }
