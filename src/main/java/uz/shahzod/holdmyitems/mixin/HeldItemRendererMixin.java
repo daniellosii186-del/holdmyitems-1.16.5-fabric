@@ -8,8 +8,10 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
+import net.minecraft.util.UseAction;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -49,13 +51,63 @@ public abstract class HeldItemRendererMixin {
         int light,
         CallbackInfo ci
     ) {
-        if (!item.isEmpty() && item.getItem() != Items.FILLED_MAP && !player.isInvisible()) {
-            Arm arm = hand == Hand.MAIN_HAND
-                ? player.getMainArm()
-                : player.getMainArm().getOpposite();
-            matrices.push();
-            renderArmHoldingItem(matrices, vertexConsumers, light, 0.0F, 0.0F, arm);
-            matrices.pop();
+        if (!holdmyitems$isEating(player, hand, item) || player.isInvisible()) {
+            return;
         }
+
+        Arm arm = hand == Hand.MAIN_HAND
+            ? player.getMainArm()
+            : player.getMainArm().getOpposite();
+        float side = arm == Arm.RIGHT ? 1.0F : -1.0F;
+
+        matrices.push();
+        matrices.translate(-side * 0.56D, 0.52D + equipProgress * 0.6D, 0.72D);
+        renderArmHoldingItem(matrices, vertexConsumers, light, equipProgress, swingProgress, arm);
+        matrices.pop();
+    }
+
+    @Inject(method = "renderFirstPersonItem", at = @At("RETURN"))
+    private void holdmyitems$renderArmForHeldItem(
+        AbstractClientPlayerEntity player,
+        float tickDelta,
+        float pitch,
+        Hand hand,
+        float swingProgress,
+        ItemStack item,
+        float equipProgress,
+        MatrixStack matrices,
+        VertexConsumerProvider vertexConsumers,
+        int light,
+        CallbackInfo ci
+    ) {
+        if (
+            item.isEmpty()
+                || item.getItem() == Items.FILLED_MAP
+                || player.isInvisible()
+                || holdmyitems$isEating(player, hand, item)
+        ) {
+            return;
+        }
+
+        Arm arm = hand == Hand.MAIN_HAND
+            ? player.getMainArm()
+            : player.getMainArm().getOpposite();
+        matrices.push();
+        renderArmHoldingItem(matrices, vertexConsumers, light, equipProgress, swingProgress, arm);
+        matrices.pop();
+    }
+
+    @Unique
+    private static boolean holdmyitems$isEating(
+        AbstractClientPlayerEntity player,
+        Hand hand,
+        ItemStack item
+    ) {
+        if (!player.isUsingItem() || player.getActiveHand() != hand) {
+            return false;
+        }
+
+        UseAction action = item.getUseAction();
+        return action == UseAction.EAT || action == UseAction.DRINK;
     }
 }
