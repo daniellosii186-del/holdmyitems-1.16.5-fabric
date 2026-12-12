@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "holdmyitems",
+  "version": "${version}",
+  "name": "Hold My Items",
+  "description": "Animated first-person hands and items for Minecraft 1.16.5.",
+  "authors": [
+    "Shahzod",
+    "bene2212",
+    "thesapling"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "uz.shahzod.holdmyitems.HoldMyItems"
+    ]
+  },
+  "mixins": [
+    "holdmyitems.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.14.0",
+    "fabric": "*",
+    "minecraft": "1.16.5"
+  }
+}
