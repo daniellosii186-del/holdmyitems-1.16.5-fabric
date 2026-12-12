@@ -17,22 +17,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HeldItemRenderer.class)
 public abstract class HeldItemRendererMixin {
     @Shadow
-    protected abstract void renderArmHoldingItem(
+    private void renderArmHoldingItem(
         MatrixStack matrices,
         VertexConsumerProvider vertexConsumers,
         int light,
         float equipProgress,
         float swingProgress,
         Arm arm
-    );
+    ) {
+        throw new AssertionError();
+    }
 
     @Inject(
         method = "renderFirstPersonItem",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/util/math/MatrixStack;pop()V",
-            shift = At.Shift.BEFORE
-        )
+        at = @At("RETURN")
     )
     private void holdmyitems$renderHeldArm(
         AbstractClientPlayerEntity player,
@@ -51,7 +49,9 @@ public abstract class HeldItemRendererMixin {
             Arm arm = hand == Hand.MAIN_HAND
                 ? player.getMainArm()
                 : player.getMainArm().getOpposite();
+            matrices.push();
             renderArmHoldingItem(matrices, vertexConsumers, light, equipProgress, swingProgress, arm);
+            matrices.pop();
         }
     }
 }
