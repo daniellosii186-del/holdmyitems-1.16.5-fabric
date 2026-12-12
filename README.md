@@ -2,8 +2,8 @@
 
 Client-side Fabric port of Hold My Items for Minecraft 1.16.5.
 
-First-person arms use Minecraft's held-item pose and swing animation for both
-hands.
+The first-person arm is rendered in Minecraft's held-item pose and follows the
+same swing and equip animation as the held item.
 
 ## Build
 
