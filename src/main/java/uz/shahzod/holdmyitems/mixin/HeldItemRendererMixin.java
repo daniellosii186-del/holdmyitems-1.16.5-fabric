@@ -107,7 +107,7 @@ public class HeldItemRendererMixin {
         matrices.translate(side * 5.6F, 0.0D, 0.0D);
 
         PlayerEntityRenderer renderer = (PlayerEntityRenderer) MinecraftClient.getInstance()
-            .getEntityRenderManager()
+            .getEntityRenderDispatcher()
             .getRenderer(player);
         if (arm == Arm.RIGHT) {
             renderer.renderRightArm(matrices, vertexConsumers, light, player);
