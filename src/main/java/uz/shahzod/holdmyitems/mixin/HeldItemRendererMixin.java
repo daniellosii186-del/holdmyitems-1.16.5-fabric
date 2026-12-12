@@ -30,9 +30,13 @@ public abstract class HeldItemRendererMixin {
 
     @Inject(
         method = "renderFirstPersonItem",
-        at = @At("RETURN")
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/render/item/HeldItemRenderer;renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;Lnet/minecraft/client/render/model/json/ModelTransformation$Mode;ZLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
+            shift = At.Shift.AFTER
+        )
     )
-    private void holdmyitems$renderHeldArm(
+    private void holdmyitems$renderArmWithActionPose(
         AbstractClientPlayerEntity player,
         float tickDelta,
         float pitch,
@@ -50,7 +54,7 @@ public abstract class HeldItemRendererMixin {
                 ? player.getMainArm()
                 : player.getMainArm().getOpposite();
             matrices.push();
-            renderArmHoldingItem(matrices, vertexConsumers, light, equipProgress, swingProgress, arm);
+            renderArmHoldingItem(matrices, vertexConsumers, light, 0.0F, 0.0F, arm);
             matrices.pop();
         }
     }
