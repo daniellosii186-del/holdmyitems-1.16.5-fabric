@@ -1,12 +1,7 @@
 package uz.shahzod.holdmyitems.mixin;
 
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.render.item.HeldItemRenderer;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.json.ModelTransformation;
-import net.minecraft.client.render.model.json.Transformation;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
@@ -16,19 +11,30 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3f;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(HeldItemRenderer.class)
-public class HeldItemRendererMixin {
+public abstract class HeldItemRendererMixin {
     @Unique
     private static float holdmyitems$walkAmount;
     @Unique
     private static float holdmyitems$sneakAmount;
     @Unique
     private static float holdmyitems$previousTime = Float.NaN;
+
+    @Shadow
+    protected abstract void renderArmHoldingItem(
+        MatrixStack matrices,
+        VertexConsumerProvider vertexConsumers,
+        int light,
+        float equipProgress,
+        float swingProgress,
+        Arm arm
+    );
 
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
     private void holdmyitems$beginPose(
@@ -78,6 +84,13 @@ public class HeldItemRendererMixin {
         matrices.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(
             MathHelper.sin(walk) * 1.4F * holdmyitems$walkAmount
         ));
+
+        if (!item.isEmpty() && item.getItem() != Items.FILLED_MAP && !player.isInvisible()) {
+            Arm arm = hand == Hand.MAIN_HAND
+                ? player.getMainArm()
+                : player.getMainArm().getOpposite();
+            renderArmHoldingItem(matrices, vertexConsumers, light, equipProgress, swingProgress, arm);
+        }
     }
 
     @Inject(method = "renderFirstPersonItem", at = @At("RETURN"))
@@ -95,70 +108,5 @@ public class HeldItemRendererMixin {
         CallbackInfo ci
     ) {
         matrices.pop();
-    }
-
-    @Inject(
-        method = "renderFirstPersonItem",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/render/item/HeldItemRenderer;renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;Lnet/minecraft/client/render/model/json/ModelTransformation$Mode;ZLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
-            shift = At.Shift.AFTER
-        )
-    )
-    private void holdmyitems$renderArmAtGrip(
-        AbstractClientPlayerEntity player,
-        float tickDelta,
-        float pitch,
-        Hand hand,
-        float swingProgress,
-        ItemStack item,
-        float equipProgress,
-        MatrixStack matrices,
-        VertexConsumerProvider vertexConsumers,
-        int light,
-        CallbackInfo ci
-    ) {
-        if (item.isEmpty() || item.getItem() == Items.FILLED_MAP || player.isInvisible()) {
-            return;
-        }
-
-        Arm arm = hand == Hand.MAIN_HAND
-            ? player.getMainArm()
-            : player.getMainArm().getOpposite();
-        float side = arm == Arm.RIGHT ? 1.0F : -1.0F;
-        boolean leftHanded = arm == Arm.LEFT;
-        ModelTransformation.Mode mode = leftHanded
-            ? ModelTransformation.Mode.FIRST_PERSON_LEFT_HAND
-            : ModelTransformation.Mode.FIRST_PERSON_RIGHT_HAND;
-        BakedModel model = MinecraftClient.getInstance()
-            .getItemRenderer()
-            .getHeldItemModel(item, player.world, player);
-        Transformation itemTransform = model.getTransformation().getTransformation(mode);
-
-        matrices.push();
-        itemTransform.apply(leftHanded, matrices);
-        matrices.scale(
-            inverseScale(itemTransform.scale.getX()),
-            inverseScale(itemTransform.scale.getY()),
-            inverseScale(itemTransform.scale.getZ())
-        );
-        matrices.translate(-0.5D, -0.5D, -0.5D);
-        matrices.translate(side * 0.06D, -0.48D, 0.12D);
-        matrices.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(180.0F));
-
-        PlayerEntityRenderer renderer = (PlayerEntityRenderer) MinecraftClient.getInstance()
-            .getEntityRenderDispatcher()
-            .getRenderer(player);
-        if (arm == Arm.RIGHT) {
-            renderer.renderRightArm(matrices, vertexConsumers, light, player);
-        } else {
-            renderer.renderLeftArm(matrices, vertexConsumers, light, player);
-        }
-        matrices.pop();
-    }
-
-    @Unique
-    private static float inverseScale(float scale) {
-        return Math.abs(scale) < 1.0E-4F ? 1.0F : 1.0F / scale;
     }
 }
